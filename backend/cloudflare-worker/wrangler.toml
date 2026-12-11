@@ -1,0 +1,16 @@
+name = "flixora-api"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# Free tier only: no D1, no R2, no KV. Cache API storage is included with Workers.
+[vars]
+ANILIST_API_URL = "https://graphql.anilist.co"
+TMDB_BASE = "https://api.themoviedb.org/3"
+WYZIE_BASE = "https://sub.wyzie.io"
+ALLOWED_ORIGINS = "*"
+CACHE_TTL_SECONDS = "1800"
+
+# Secrets (never committed):
+#   wrangler secret put TMDB_ACCESS_TOKEN
+#   wrangler secret put WYZIE_API_KEY

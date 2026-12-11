@@ -1,0 +1,106 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "backend/**"
+      - "**/*.md"
+  pull_request:
+    paths-ignore:
+      - "backend/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3500m -XX:MaxMetaspaceSize=768m"
+
+jobs:
+  build:
+    name: Assemble, test, lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      # ---- static gates -------------------------------------------------------
+      - name: Credential leak guard
+        run: |
+          set -e
+          if grep -rnE "(eyJhbGciOiJIUzI1NiJ9|ghp_[A-Za-z0-9]{20,}|wyzie-[a-z0-9]{8,})" app/ --include="*.kt" --include="*.xml" --include="*.kts" ; then
+            echo "::error::A credential-like string is present in the app sources"; exit 1
+          fi
+          if grep -rn "TMDB_ACCESS_TOKEN\|WYZIE_API_KEY" app/src/main --include="*.kt" ; then
+            echo "::error::Secret names must not be compiled into the client"; exit 1
+          fi
+          echo "no credentials in client sources"
+
+      - name: Compile
+        run: ./gradlew :app:compileDebugKotlin --stacktrace
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Android lint
+        run: ./gradlew :app:lintDebug --stacktrace
+        continue-on-error: true
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Assemble release (unsigned check)
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Report APK sizes
+        run: |
+          find app/build/outputs/apk -name "*.apk" -exec ls -lh {} \;
+          echo "### APK artifacts" >> $GITHUB_STEP_SUMMARY
+          find app/build/outputs/apk -name "*.apk" -printf "- %p (%s bytes)\n" >> $GITHUB_STEP_SUMMARY
+
+      - name: Verify APK manifest facts
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
+          $ANDROID_HOME/build-tools/*/aapt2 dump badging "$APK" | head -20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flixora-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-reports
+          path: |
+            app/build/reports/tests
+            app/build/reports/lint-results*
+          if-no-files-found: ignore

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transparent splash icon: the platform window on Android 12+ must exist, but
+     the brand ident is drawn by SplashScreen.kt, so the system icon is blanked
+     to avoid a duplicate N before the animation starts. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+    <size android:width="1dp" android:height="1dp" />
+</shape>
