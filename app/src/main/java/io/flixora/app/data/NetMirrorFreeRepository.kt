@@ -335,6 +335,27 @@ object LocalProfiles {
             }.ifEmpty { default }
         }
 
+    /** Creates or replaces a profile, keeping the on-disk order stable. */
+    fun upsert(profile: Profile): List<Profile> {
+        val current = all
+        val next = if (current.any { it.id == profile.id }) {
+            current.map { if (it.id == profile.id) profile else it }
+        } else {
+            current + profile
+        }
+        save(next)
+        return next
+    }
+
+    /** Removes a profile; the last one cannot be deleted (there is no sign-in). */
+    fun delete(id: String): Boolean {
+        val current = all
+        if (current.size <= 1) return false
+        if (current.none { it.id == id }) return false
+        save(current.filterNot { it.id == id })
+        return true
+    }
+
     fun save(profiles: List<Profile>) {
         val arr = org.json.JSONArray()
         profiles.forEach { p ->

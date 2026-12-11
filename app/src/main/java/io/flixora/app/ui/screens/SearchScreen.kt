@@ -228,6 +228,6 @@ private fun SearchRow(t: Title, nav: Nav) {
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(12.dp))
-        PlayCircleButton { nav.play(t.id, AppState.resumePlayId(t.id)) }
+        PlayCircleButton { nav.play(t.id, AppState.resumeUnit(t.id)) }
     }
 }

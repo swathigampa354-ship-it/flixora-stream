@@ -1,6 +1,7 @@
 ﻿package io.flixora.app.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler

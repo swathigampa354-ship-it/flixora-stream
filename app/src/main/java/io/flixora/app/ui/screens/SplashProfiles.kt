@@ -59,11 +59,6 @@ import io.flixora.app.data.Catalogue
 import io.flixora.app.data.LocalProfiles
 import io.flixora.app.data.Title
 import io.flixora.app.ui.components.AppIcons
-import io.flixora.app.ui.components.N_SYM_ASPECT
-import io.flixora.app.ui.components.N_SYM_VIEW_H
-import io.flixora.app.ui.components.NetflixNLeftRibbon
-import io.flixora.app.ui.components.NetflixNMain
-import io.flixora.app.ui.components.NetflixNRightRibbon
 import io.flixora.app.ui.components.ProfileAvatar
 import io.flixora.app.ui.components.Wordmark
 import io.flixora.app.ui.theme.FxColors
