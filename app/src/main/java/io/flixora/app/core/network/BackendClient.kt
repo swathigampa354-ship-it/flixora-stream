@@ -72,4 +72,24 @@ class BackendClient(private val baseUrlProvider: () -> String) {
 
     /** Authorised provider definitions (empty until an operator adds them). */
     suspend fun providers(): JSONObject = Http.getJson("$base/v1/providers").json()
+
+    companion object {
+        /**
+         * Probes an arbitrary base URL without touching the app's configured
+         * one — used by Settings → Backend so a typed URL can be validated
+         * before it is saved. `/health` is unauthenticated by design.
+         */
+        suspend fun healthCheck(baseUrl: String): Boolean {
+            val url = baseUrl.trimEnd('/') + "/health"
+            val response = runCatching { Http.getJson(url, useCache = false) }.getOrNull() ?: return false
+            if (!response.isSuccess) return false
+            return runCatching { response.json().optBoolean("ok", true) }.getOrDefault(true)
+        }
+
+        /** True when [baseUrl] is an absolute https URL we would accept. */
+        fun isValidBaseUrl(baseUrl: String): Boolean {
+            val uri = runCatching { java.net.URI(baseUrl.trim()) }.getOrNull() ?: return false
+            return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
+        }
+    }
 }

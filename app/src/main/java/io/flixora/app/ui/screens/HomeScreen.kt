@@ -154,7 +154,7 @@ fun HomeScreen(nav: Nav, filter: TitleType? = null, genre: String? = null, onBac
                 val filtered = filter != null || genre != null
                 when {
                     Catalogue.error.value != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Couldn't reach NetMirror", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Couldn't reach the catalogue", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             Catalogue.error.value.orEmpty(),
@@ -164,19 +164,31 @@ fun HomeScreen(nav: Nav, filter: TitleType? = null, genre: String? = null, onBac
                             modifier = Modifier.padding(horizontal = 32.dp),
                         )
                         Spacer(Modifier.height(18.dp))
-                        Text(
-                            "Retry",
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White)
-                                .clickable { scope.launch { Catalogue.home(refresh = true) } }
-                                .padding(horizontal = 28.dp, vertical = 10.dp),
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Retry",
+                                color = Color.Black,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White)
+                                    .clickable { scope.launch { Catalogue.home(refresh = true) } }
+                                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "Backend settings",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF2A2A2A))
+                                    .clickable { nav.backend() }
+                                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                            )
+                        }
                     }
                     loadingNow -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = FxColors.Red)
                         Spacer(Modifier.height(14.dp))
-                        Text("Loading NetMirror…", color = FxColors.TextSecondary, fontSize = 14.sp)
+                        Text("Loading catalogue…", color = FxColors.TextSecondary, fontSize = 14.sp)
                     }
                     filtered -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("No titles in this category.", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -196,14 +208,26 @@ fun HomeScreen(nav: Nav, filter: TitleType? = null, genre: String? = null, onBac
                     else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Nothing to watch right now.", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(18.dp))
-                        Text(
-                            "Retry",
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White)
-                                .clickable { scope.launch { Catalogue.home(refresh = true) } }
-                                .padding(horizontal = 28.dp, vertical = 10.dp),
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Retry",
+                                color = Color.Black,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White)
+                                    .clickable { scope.launch { Catalogue.home(refresh = true) } }
+                                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                "Backend settings",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF2A2A2A))
+                                    .clickable { nav.backend() }
+                                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                            )
+                        }
                     }
                 }
             }

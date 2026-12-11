@@ -69,6 +69,18 @@ jobs:
           fi
           echo "no credentials in client sources"
 
+      # The Worker URL is public (not a secret) and is baked in as the default
+      # backend. Set the repository variable FLIXORA_BACKEND_URL to your
+      # deployment, e.g. https://flixora-api.<subdomain>.workers.dev
+      - name: Resolve backend URL
+        run: |
+          if [ -n "${{ vars.FLIXORA_BACKEND_URL }}" ]; then
+            echo "FLIXORA_BACKEND_URL=${{ vars.FLIXORA_BACKEND_URL }}" >> "$GITHUB_ENV"
+            echo "Baking backend: ${{ vars.FLIXORA_BACKEND_URL }}"
+          else
+            echo "::warning::FLIXORA_BACKEND_URL is not set - the APK will ship unconfigured and ask for the URL in Settings > Backend."
+          fi
+
       - name: Compile
         run: ./gradlew :app:compileDebugKotlin --stacktrace
 

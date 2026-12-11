@@ -41,6 +41,7 @@ object Routes {
     const val MY_LIST = "mylist"
     const val NEW_HOT = "newhot"
     const val DOWNLOADS = "downloads"
+    const val BACKEND = "backend"
     fun detail(id: String, download: Boolean = false) = "detail/$id?download=${if (download) 1 else 0}"
     fun player(id: String, ep: String? = null, download: Boolean = false) =
         "player/$id?ep=${ep.orEmpty()}&download=${if (download) 1 else 0}"
@@ -57,6 +58,7 @@ class Nav(val c: NavHostController) {
     fun myList() = c.navigate(Routes.MY_LIST)
     fun newHot() = c.navigate(Routes.NEW_HOT) { launchSingleTop = true }
     fun downloads() = c.navigate(Routes.DOWNLOADS)
+    fun backend() = c.navigate(Routes.BACKEND) { launchSingleTop = true }
     fun home() = c.navigate(Routes.MAIN) {
         popUpTo(Routes.MAIN) { inclusive = false }
         launchSingleTop = true
@@ -155,6 +157,7 @@ fun AppNav() {
             composable(Routes.MY_LIST) { MyListScreen(nav) }
             composable(Routes.NEW_HOT) { NewHotScreen(nav) }
             composable(Routes.DOWNLOADS) { DownloadsScreen(nav) }
+            composable(Routes.BACKEND) { BackendScreen(nav) }
         }
 
         if (showBottomBar) {

@@ -180,7 +180,7 @@ fun SearchScreen(nav: Nav) {
                 Modifier.fillMaxWidth().padding(top = 80.dp, start = 32.dp, end = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("No results on NetMirror.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("No results.", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Text("Try the exact title.", color = FxColors.TextSecondary, fontSize = 14.sp)
             }

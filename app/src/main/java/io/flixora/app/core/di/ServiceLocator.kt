@@ -1,8 +1,7 @@
 package io.flixora.app.core.di
 
 import android.content.Context
-import android.content.SharedPreferences
-import io.flixora.app.core.config.AppConfig
+import io.flixora.app.core.config.BackendSettings
 
 /**
  * Deliberately tiny service locator.
@@ -13,23 +12,14 @@ import io.flixora.app.core.config.AppConfig
  */
 object ServiceLocator {
 
-    private lateinit var prefs: SharedPreferences
-
     fun init(context: Context) {
-        prefs = context.getSharedPreferences("flixora_settings", Context.MODE_PRIVATE)
+        BackendSettings.init(context)
     }
 
     /** Runtime override (Settings) falls back to the build-time default. */
-    fun backendBaseUrl(): String {
-        val override = if (::prefs.isInitialized) prefs.getString(KEY_BACKEND, null) else null
-        return override?.takeIf { it.startsWith("https://") } ?: AppConfig.defaultBackendBaseUrl
-    }
+    fun backendBaseUrl(): String = BackendSettings.effectiveUrl()
 
     fun setBackendBaseUrl(url: String?) {
-        prefs.edit().apply {
-            if (url.isNullOrBlank()) remove(KEY_BACKEND) else putString(KEY_BACKEND, url)
-        }.apply()
+        if (url.isNullOrBlank()) BackendSettings.clear() else BackendSettings.save(url)
     }
-
-    private const val KEY_BACKEND = "backend_base_url"
 }
