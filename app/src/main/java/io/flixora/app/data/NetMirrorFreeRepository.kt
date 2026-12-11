@@ -12,8 +12,6 @@ import io.flixora.app.domain.model.MediaItem
 import io.flixora.app.domain.model.MediaKind
 import io.flixora.app.domain.model.MediaRow
 import io.flixora.app.domain.model.Page
-import io.flixora.app.domain.model.Row as DomainRow
-import io.flixora.app.domain.model.RowStyle as DomainRowStyle
 import io.flixora.app.domain.model.SeasonInfo
 import io.flixora.app.domain.model.SubtitleTrack
 import io.flixora.app.domain.repository.CatalogueRepository
@@ -37,7 +35,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 object Catalogue : CatalogueRepository {
 
     // ---- UI-observable state (same fields the screens already read) ----------
-    val rows = mutableStateListOf<DomainRow>()
+    val rows = mutableStateListOf<Row>()
     val loading = mutableStateOf(false)
     val error = mutableStateOf<String?>(null)
     val loaded = mutableStateOf(false)
@@ -75,9 +73,9 @@ object Catalogue : CatalogueRepository {
     override suspend fun home(refresh: Boolean): List<MediaRow> {
         if (!client.isConfigured) {
             error.value = "Backend not configured. Add your Worker URL in Settings."
-            return rows.toList()
+            return rows.map { it.toDomain() }
         }
-        if (loaded.value && !refresh) return rows.toList()
+        if (loaded.value && !refresh) return rows.map { it.toDomain() }
         loading.value = true
         error.value = null
         try {
@@ -101,14 +99,14 @@ object Catalogue : CatalogueRepository {
                 val animeItems = anime.await()?.let { AniListMapper.items(it) }.orEmpty()
 
                 val fresh = buildList {
-                    if (tmdbMovie.isNotEmpty()) add(DomainRow("Trending Now", tmdbMovie.map { it.toTitle() }))
-                    if (tmdbTv.isNotEmpty()) add(DomainRow("Trending Series", tmdbTv.map { it.toTitle() }, DomainRowStyle.LARGE))
-                    if (top.isNotEmpty()) add(DomainRow("Top 10 in Movies Today", rank(top).map { it.toTitle() }, DomainRowStyle.TOP10))
-                    if (animeItems.isNotEmpty()) add(DomainRow("Anime Spotlight", animeItems.map { it.toTitle() }))
-                    if (popMovie.isNotEmpty()) add(DomainRow("Popular Movies", popMovie.map { it.toTitle() }))
-                    if (popTv.isNotEmpty()) add(DomainRow("Popular Series", popTv.map { it.toTitle() }))
-                    if (now.isNotEmpty()) add(DomainRow("Now Playing", now.map { it.toTitle() }))
-                    if (air.isNotEmpty()) add(DomainRow("Airing Today", air.map { it.toTitle() }, DomainRowStyle.LARGE))
+                    if (tmdbMovie.isNotEmpty()) add(Row("Trending Now", tmdbMovie.map { it.toTitle() }))
+                    if (tmdbTv.isNotEmpty()) add(Row("Trending Series", tmdbTv.map { it.toTitle() }, RowStyle.LARGE))
+                    if (top.isNotEmpty()) add(Row("Top 10 in Movies Today", rank(top).map { it.toTitle() }, RowStyle.TOP10))
+                    if (animeItems.isNotEmpty()) add(Row("Anime Spotlight", animeItems.map { it.toTitle() }))
+                    if (popMovie.isNotEmpty()) add(Row("Popular Movies", popMovie.map { it.toTitle() }))
+                    if (popTv.isNotEmpty()) add(Row("Popular Series", popTv.map { it.toTitle() }))
+                    if (now.isNotEmpty()) add(Row("Now Playing", now.map { it.toTitle() }))
+                    if (air.isNotEmpty()) add(Row("Airing Today", air.map { it.toTitle() }, RowStyle.LARGE))
                 }
                 if (fresh.isEmpty()) {
                     error.value = "Could not reach the catalogue service."
@@ -121,7 +119,7 @@ object Catalogue : CatalogueRepository {
         } finally {
             loading.value = false
         }
-        return rows.toList()
+        return rows.map { it.toDomain() }
     }
 
     private fun rank(items: List<MediaItem>): List<MediaItem> = items.take(10).mapIndexed { i, it ->
@@ -140,7 +138,7 @@ object Catalogue : CatalogueRepository {
                 }
             }
         if (items.isEmpty()) return null
-        return DomainRow("Continue Watching", items.map { it.title.toDomainItem() }, DomainRowStyle.CONTINUE)
+        return Row("Continue Watching", items.map { it.title }, RowStyle.CONTINUE)
     }
 
     /* --------------------------------------------------------------- search */
