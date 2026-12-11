@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.netflix.app"
+    namespace = "io.flixora.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.netflix.app"
+        applicationId = "io.flixora.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.2.2"
+        versionCode = 8
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -49,4 +49,22 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
     debugImplementation(libs.compose.ui.tooling)
+}
+
+// Backend base URL is injected at build time; it is NOT a secret. The TMDB and
+// Wyzie credentials live only in Cloudflare Worker secrets, never in the APK.
+val backendUrl: String = (project.findProperty("FLIXORA_BACKEND_URL") as String?)
+    ?: System.getenv("FLIXORA_BACKEND_URL")
+    ?: ""
+androidComponents {
+    onVariants { variant ->
+        variant.buildConfigFields?.put(
+            "BACKEND_BASE_URL",
+            com.android.build.api.variant.BuildConfigField(
+                "String",
+                "\"$backendUrl\"",
+                "Cloudflare Worker base URL",
+            ),
+        )
+    }
 }

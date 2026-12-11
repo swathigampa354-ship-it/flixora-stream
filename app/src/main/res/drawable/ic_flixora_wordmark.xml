@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flixora own mark: F + l + i + x + o + r + a, drawn from scratch (no third-party
+     letterforms). viewBox 1024 x 277 to match the layout slot of the original. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="54.1dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="277">
+    <!-- F -->
+    <path android:fillColor="#E50914" android:pathData="M40,30 H300 V80 H104 V130 H270 V180 H104 V250 H40 Z" />
+    <!-- l -->
+    <path android:fillColor="#FFFFFF" android:pathData="M330,30 H384 V250 H330 Z" />
+    <!-- i (dot + stem) -->
+    <path android:fillColor="#FFFFFF" android:pathData="M414,30 H468 V62 H414 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M414,92 H468 V250 H414 Z" />
+    <!-- x -->
+    <path android:fillColor="#E50914" android:pathData="M498,92 H556 L588,150 L620,92 H678 L622,171 L682,250 H624 L588,188 L552,250 H494 L554,171 Z" />
+    <!-- o -->
+    <path android:fillColor="#FFFFFF" android:pathData="M700,92 H836 V250 H700 Z M756,142 V200 H808 V142 Z" />
+    <!-- r -->
+    <path android:fillColor="#FFFFFF" android:pathData="M862,30 H916 V96 H870 Z M862,92 H1000 V146 H916 V250 H862 Z" />
+    <!-- a -->
+    <path android:fillColor="#E50914" android:pathData="M862,146 H986 V250 H862 V214 H932 V196 H862 Z" />
+</vector>
