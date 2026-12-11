@@ -220,6 +220,7 @@ private fun ProfileSheet(
     onAppSettings: () -> Unit,
     onSignOut: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
