@@ -8,6 +8,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk
+!apk/flixora-2.0.0-debug.apk
 *.aab
 *.keystore
 *.jks
