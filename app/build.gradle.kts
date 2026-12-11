@@ -51,6 +51,7 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
 }
 
 // Backend base URL is injected at build time; it is NOT a secret. The TMDB and

@@ -11,6 +11,7 @@ navigation = "2.9.0"
 media3 = "1.8.0"
 coil = "2.7.0"
 webkit = "1.12.1"
+junit = "4.13.2"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -32,6 +33,7 @@ media3-exoplayer-dash = { group = "androidx.media3", name = "media3-exoplayer-da
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
