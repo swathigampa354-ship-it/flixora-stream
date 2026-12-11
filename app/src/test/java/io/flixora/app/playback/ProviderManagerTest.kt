@@ -19,7 +19,7 @@ class ProviderManagerTest {
         id: String,
         authorised: Boolean,
         template: String? = "https://example.test/embed/{tmdb}",
-    ) = ProviderDefinition(id = id, name = id, authorised = authorised, embedUrlTemplate = template)
+    ) = ProviderDefinition(id = id, label = id, hosts = listOf("example.test"), authorised = authorised, embedUrlTemplate = template)
 
     @Test
     fun unauthorisedProvidersAreRejectedAndReported() {
