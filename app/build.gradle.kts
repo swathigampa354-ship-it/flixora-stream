@@ -46,6 +46,8 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.androidx.webkit)
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
     debugImplementation(libs.compose.ui.tooling)

@@ -2,6 +2,7 @@ package io.flixora.app.core.network
 
 import io.flixora.app.core.config.AppConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject

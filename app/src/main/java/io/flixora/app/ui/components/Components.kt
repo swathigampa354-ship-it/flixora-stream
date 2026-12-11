@@ -53,7 +53,7 @@ import io.flixora.app.R
 import io.flixora.app.data.AppState
 import io.flixora.app.data.ContinueItem
 import io.flixora.app.data.Profile
-import io.flixora.app.data.Repository
+import io.flixora.app.data.Catalogue
 import io.flixora.app.data.Title
 import io.flixora.app.ui.theme.FxColors
 
@@ -331,7 +331,7 @@ fun HdBadge() {
 @Composable
 fun currentProfile(): Profile {
     val stored = AppState.profile.value
-    return stored?.let { s -> Repository.profiles.firstOrNull { it.id == s.id } }
-        ?: Repository.profiles.firstOrNull()
+    return stored?.let { s -> Catalogue.profiles.firstOrNull { it.id == s.id } }
+        ?: Catalogue.profiles.firstOrNull()
         ?: Profile("none", "", Color(0xFF2B7BF5), 0)
 }

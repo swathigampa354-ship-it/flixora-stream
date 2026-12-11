@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.webkit.WebViewAssetLoader
 
 /**
  * Hardened WebView host for authorised embedded providers.
@@ -52,6 +51,7 @@ fun EmbeddedPlayerComposable(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
                 setBackgroundColor(android.graphics.Color.BLACK)
+                android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                 settings.apply {
                     javaScriptEnabled = true                    // provider player needs it
                     domStorageEnabled = true
@@ -65,13 +65,7 @@ fun EmbeddedPlayerComposable(
                     mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     mediaPlaybackRequiresUserGesture = false
                     setSupportMultipleWindows(false)
-                    userAgentString = "$userAgentString " + io.flixora.app.core.config.AppConfig.USER_AGENT
-                    // hls.js served from the app, not a CDN.
-                    val assetLoader = WebViewAssetLoader.Builder()
-                        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-                        .build()
-                    this.javaScriptEnabled = javaScriptEnabled
-                    cookieManager.setAcceptThirdPartyCookies(this@apply, false)
+                    userAgentString = userAgentString + " " + io.flixora.app.core.config.AppConfig.USER_AGENT
                 }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(

@@ -88,8 +88,14 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
         loading = true
         error = null
         runCatchingCancellable { Catalogue.detailTitle(id) }
-            .onSuccess { t ->
-                title = t
+            .onSuccess { loaded ->
+                title = loaded
+                val t = loaded
+                if (t == null) {
+                    error = "Couldn't load this title. Tap Retry."
+                    loading = false
+                    return@onSuccess
+                }
                 if (t.type == TitleType.SERIES) {
                     val first = t.seasons.firstOrNull { it.number == t.defaultSeason }
                         ?: t.seasons.firstOrNull()

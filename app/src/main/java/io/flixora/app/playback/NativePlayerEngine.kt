@@ -42,7 +42,9 @@ class NativePlayerEngine(
 
     override val mode: PlaybackMode = PlaybackMode.NATIVE_HLS
 
-    private var state = PlaybackState()
+    override val state: PlaybackState get() = internalState
+
+    private var internalState = PlaybackState()
     private var listener: ((PlaybackState) -> Unit)? = onState
 
     /** Exposed so the Compose layer can host it in an AndroidView. */
@@ -75,17 +77,17 @@ class NativePlayerEngine(
     init {
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                state = state.copy(isBuffering = playbackState == Player.STATE_BUFFERING)
+                internalState = internalState.copy(isBuffering = playbackState == Player.STATE_BUFFERING)
                 emit()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                state = state.copy(isPlaying = isPlaying)
+                internalState = internalState.copy(isPlaying = isPlaying)
                 emit()
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                state = state.copy(
+                internalState = internalState.copy(
                     qualities = collectQualities(tracks),
                     audioTracks = collectAudio(tracks),
                     textTracks = collectText(tracks),
@@ -94,7 +96,7 @@ class NativePlayerEngine(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                state = state.copy(error = describe(error), isBuffering = false)
+                internalState = internalState.copy(error = describe(error), isBuffering = false)
                 emit()
             }
         })
@@ -102,7 +104,7 @@ class NativePlayerEngine(
 
     override fun attach(listener: (PlaybackState) -> Unit) {
         this.listener = listener
-        listener(state)
+        listener(internalState)
     }
 
     override fun load(target: PlaybackTarget) {
@@ -114,7 +116,7 @@ class NativePlayerEngine(
         player.setMediaSource(buildSource(target, item))
         player.prepare()
         player.playWhenReady = true
-        state = state.copy(error = null, isBuffering = true)
+        internalState = internalState.copy(error = null, isBuffering = true)
         emit()
     }
 
@@ -151,7 +153,7 @@ class NativePlayerEngine(
 
     override fun setSpeed(speed: Float) {
         player.setPlaybackSpeed(speed)
-        state = state.copy(speed = speed)
+        internalState = internalState.copy(speed = speed)
         emit()
     }
 
@@ -161,7 +163,7 @@ class NativePlayerEngine(
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                 .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
                 .build()
-            state = state.copy(currentQualityId = null)
+            internalState = internalState.copy(currentQualityId = null)
             emit()
             return
         }
@@ -172,7 +174,7 @@ class NativePlayerEngine(
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .setMaxVideoSize(Int.MAX_VALUE, height)
             .build()
-        state = state.copy(currentQualityId = qualityId)
+        internalState = internalState.copy(currentQualityId = qualityId)
         emit()
     }
 
@@ -187,7 +189,7 @@ class NativePlayerEngine(
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
             .build()
-        state = state.copy(currentAudioId = trackId)
+        internalState = internalState.copy(currentAudioId = trackId)
         emit()
     }
 
@@ -195,7 +197,7 @@ class NativePlayerEngine(
         if (trackId == null) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            state = state.copy(currentTextId = null)
+            internalState = internalState.copy(currentTextId = null)
             emit()
             return
         }
@@ -203,7 +205,7 @@ class NativePlayerEngine(
             // External subtitle: sideload it as an extra media item on the same
             // timeline so the renderer picks it up without touching the stream.
             player.addMediaItem(mediaItem)
-            state = state.copy(currentTextId = trackId)
+            internalState = internalState.copy(currentTextId = trackId)
             emit()
             return
         }
@@ -212,7 +214,7 @@ class NativePlayerEngine(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
             .build()
-        state = state.copy(currentTextId = trackId)
+        internalState = internalState.copy(currentTextId = trackId)
         emit()
     }
 
@@ -251,8 +253,8 @@ class NativePlayerEngine(
                     ),
                 )
                 .build()
-            state = state.copy(
-                textTracks = state.textTracks + TrackOption(
+            internalState = internalState.copy(
+                textTracks = internalState.textTracks + TrackOption(
                     id = track.id,
                     label = track.label,
                     language = track.language,
@@ -378,7 +380,7 @@ class NativePlayerEngine(
     private fun emit() {
         // Position is polled by the UI (a 250 ms tick) rather than pushed from a
         // handler thread, so Compose decides how often to recompose.
-        listener?.invoke(state.copy(positionMs = player.currentPosition, durationMs = player.duration.coerceAtLeast(0)))
+        listener?.invoke(internalState.copy(positionMs = player.currentPosition, durationMs = player.duration.coerceAtLeast(0)))
     }
 
     /** Called by the UI ticker so position/duration stay fresh without a thread. */

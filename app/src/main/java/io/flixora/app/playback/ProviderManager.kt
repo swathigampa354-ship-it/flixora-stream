@@ -165,6 +165,17 @@ class EmbeddedPlayerEngine(
         }
     }
 
+    /** `evaluateJavascript` hands back a JSON-encoded string; unwrap it. */
+    private fun unquote(raw: String?): String? {
+        if (raw == null) return null
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed == "null") return null
+        val unescaped = runCatching {
+            org.json.JSONTokener(trimmed).nextValue() as? String
+        }.getOrNull() ?: trimmed
+        return unescaped.takeIf { it.trimStart().startsWith("{") }
+    }
+
     private fun emit() = listeners.toList().forEach { it(snapshot) }
 
     override fun release() {
