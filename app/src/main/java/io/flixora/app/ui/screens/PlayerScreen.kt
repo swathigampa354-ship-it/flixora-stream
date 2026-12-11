@@ -389,18 +389,17 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
                         modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
                         maxLines = 1,
                     )
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        Icon(
-                            AppIcons.Cast, "Picture in picture", tint = Color.White,
-                            modifier = Modifier.size(26.dp).clickable {
-                                runCatching {
-                                    activity?.enterPictureInPictureMode(
-                                        PictureInPictureParams.Builder().build(),
-                                    )
-                                }
-                            },
-                        )
-                    }
+                    // minSdk is 26, so Picture-in-Picture is always available.
+                    Icon(
+                        AppIcons.Cast, "Picture in picture", tint = Color.White,
+                        modifier = Modifier.size(26.dp).clickable {
+                            runCatching {
+                                activity?.enterPictureInPictureMode(
+                                    PictureInPictureParams.Builder().build(),
+                                )
+                            }
+                        },
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 Row(

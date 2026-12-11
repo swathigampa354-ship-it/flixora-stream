@@ -4,6 +4,7 @@ import android.content.Context
 import io.flixora.app.BuildConfig
 import io.flixora.app.core.network.BackendClient
 import io.flixora.app.domain.model.MediaId
+import androidx.media3.common.util.UnstableApi
 import io.flixora.app.domain.model.PlaybackMode
 import io.flixora.app.domain.model.PlaybackTarget
 import io.flixora.app.domain.model.SubtitleTrack
@@ -41,6 +42,7 @@ object PlaybackResolver {
         providerId = "demo:big-buck-bunny",
     )
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     fun resolve(
         context: Context,
         mediaKey: String,
@@ -135,6 +137,7 @@ object PlaybackResolver {
     }
 
     /** `key|s1|e2` → (1, 2); movies have no season/episode. */
+@androidx.annotation.OptIn(UnstableApi::class)
     fun parseUnit(unitId: String): Pair<Int?, Int?> {
         val parts = unitId.split("|")
         if (parts.size != 3) return null to null
@@ -158,5 +161,6 @@ object PlaybackResolver {
     }
 
     /** Local subtitle file support is disabled until downloads exist. */
+@androidx.annotation.OptIn(UnstableApi::class)
     fun localSubtitle(): JSONObject? = null
 }

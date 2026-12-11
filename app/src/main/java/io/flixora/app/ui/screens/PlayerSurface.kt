@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import io.flixora.app.playback.PlaybackEngine
@@ -25,6 +26,7 @@ import io.flixora.app.playback.PlaybackEngine
  * PlayerView controls are switched off completely — the task explicitly says not
  * to replace the app's player UI with the default one.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerSurface(
     engine: PlaybackEngine,
@@ -34,8 +36,6 @@ fun PlayerSurface(
     onDoubleTapRight: () -> Unit,
 ) {
     val context = LocalContext.current
-    var leftSide by remember { mutableStateOf(true) }
-
     Box(
         modifier.pointerInput(engine) {
             detectTapGestures(
