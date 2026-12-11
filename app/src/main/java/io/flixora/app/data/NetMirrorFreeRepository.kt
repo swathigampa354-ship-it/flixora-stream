@@ -12,6 +12,7 @@ import io.flixora.app.domain.model.MediaItem
 import io.flixora.app.domain.model.MediaKind
 import io.flixora.app.domain.model.MediaRow
 import io.flixora.app.domain.model.Page
+import io.flixora.app.domain.model.Row as DomainRow
 import io.flixora.app.domain.model.RowStyle as DomainRowStyle
 import io.flixora.app.domain.model.SeasonInfo
 import io.flixora.app.domain.model.SubtitleTrack
@@ -36,7 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 object Catalogue : CatalogueRepository {
 
     // ---- UI-observable state (same fields the screens already read) ----------
-    val rows = mutableStateListOf<io.flixora.app.data.Row>()
+    val rows = mutableStateListOf<DomainRow>()
     val loading = mutableStateOf(false)
     val error = mutableStateOf<String?>(null)
     val loaded = mutableStateOf(false)
@@ -76,7 +77,7 @@ object Catalogue : CatalogueRepository {
             error.value = "Backend not configured. Add your Worker URL in Settings."
             return rows.toList()
         }
-        if (loaded.value && !refresh) return rows.map { row -> row.toDomain() }
+        if (loaded.value && !refresh) return rows.toList()
         loading.value = true
         error.value = null
         try {
@@ -100,14 +101,14 @@ object Catalogue : CatalogueRepository {
                 val animeItems = anime.await()?.let { AniListMapper.items(it) }.orEmpty()
 
                 val fresh = buildList {
-                    if (tmdbMovie.isNotEmpty()) add(io.flixora.app.data.Row("Trending Now", tmdbMovie.map { it.toTitle() }))
-                    if (tmdbTv.isNotEmpty()) add(io.flixora.app.data.Row("Trending Series", tmdbTv.map { it.toTitle() }, DomainRowStyle.LARGE))
-                    if (top.isNotEmpty()) add(io.flixora.app.data.Row("Top 10 in Movies Today", rank(top).map { it.toTitle() }, DomainRowStyle.TOP10))
-                    if (animeItems.isNotEmpty()) add(io.flixora.app.data.Row("Anime Spotlight", animeItems.map { it.toTitle() }))
-                    if (popMovie.isNotEmpty()) add(io.flixora.app.data.Row("Popular Movies", popMovie.map { it.toTitle() }))
-                    if (popTv.isNotEmpty()) add(io.flixora.app.data.Row("Popular Series", popTv.map { it.toTitle() }))
-                    if (now.isNotEmpty()) add(io.flixora.app.data.Row("Now Playing", now.map { it.toTitle() }))
-                    if (air.isNotEmpty()) add(io.flixora.app.data.Row("Airing Today", air.map { it.toTitle() }, DomainRowStyle.LARGE))
+                    if (tmdbMovie.isNotEmpty()) add(DomainRow("Trending Now", tmdbMovie.map { it.toTitle() }))
+                    if (tmdbTv.isNotEmpty()) add(DomainRow("Trending Series", tmdbTv.map { it.toTitle() }, DomainRowStyle.LARGE))
+                    if (top.isNotEmpty()) add(DomainRow("Top 10 in Movies Today", rank(top).map { it.toTitle() }, DomainRowStyle.TOP10))
+                    if (animeItems.isNotEmpty()) add(DomainRow("Anime Spotlight", animeItems.map { it.toTitle() }))
+                    if (popMovie.isNotEmpty()) add(DomainRow("Popular Movies", popMovie.map { it.toTitle() }))
+                    if (popTv.isNotEmpty()) add(DomainRow("Popular Series", popTv.map { it.toTitle() }))
+                    if (now.isNotEmpty()) add(DomainRow("Now Playing", now.map { it.toTitle() }))
+                    if (air.isNotEmpty()) add(DomainRow("Airing Today", air.map { it.toTitle() }, DomainRowStyle.LARGE))
                 }
                 if (fresh.isEmpty()) {
                     error.value = "Could not reach the catalogue service."
@@ -120,7 +121,7 @@ object Catalogue : CatalogueRepository {
         } finally {
             loading.value = false
         }
-        return rows.map { row -> row.toDomain() }
+        return rows.toList()
     }
 
     private fun rank(items: List<MediaItem>): List<MediaItem> = items.take(10).mapIndexed { i, it ->
@@ -139,7 +140,7 @@ object Catalogue : CatalogueRepository {
                 }
             }
         if (items.isEmpty()) return null
-        return io.flixora.app.data.Row("Continue Watching", items.map { it.title }, DomainRowStyle.CONTINUE)
+        return DomainRow("Continue Watching", items.map { it.title.toDomainItem() }, DomainRowStyle.CONTINUE)
     }
 
     /* --------------------------------------------------------------- search */
@@ -296,16 +297,6 @@ object Catalogue : CatalogueRepository {
         error.value = null
     }
 
-    private fun io.flixora.app.data.Row.toDomain(): MediaRow = MediaRow(
-        title = title,
-        items = items.map { it.toDomainItem() },
-        style = when (style) {
-            io.flixora.app.data.RowStyle.TOP10 -> DomainRowStyle.TOP10
-            io.flixora.app.data.RowStyle.CONTINUE -> DomainRowStyle.CONTINUE
-            io.flixora.app.data.RowStyle.LARGE -> DomainRowStyle.LARGE
-            else -> DomainRowStyle.POSTER
-        },
-    )
 }
 
 

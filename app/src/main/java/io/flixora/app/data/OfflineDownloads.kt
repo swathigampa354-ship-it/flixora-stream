@@ -80,6 +80,13 @@ object OfflineDownloads {
         val isDownloading: Boolean get() = false
         val isDone: Boolean get() = false
         val hasError: Boolean get() = false
+
+        // Names the approved download composables already read. Every one is a
+        // constant false because nothing is ever downloaded in this release.
+        val completed: Boolean get() = false
+        val paused: Boolean get() = false
+        val queued: Boolean get() = false
+        val percent: Int get() = 0
     }
 
     /** Legacy row type for the Downloads list (never populated). */
@@ -89,5 +96,8 @@ object OfflineDownloads {
         val progress: Float = 0f,
         val bytesDownloaded: Long = 0L,
         val sizeBytes: Long = 0L,
-    )
+    ) {
+        val percentDownloaded: Float get() = 0f
+        val startTimeMs: Long get() = 0L
+    }
 }

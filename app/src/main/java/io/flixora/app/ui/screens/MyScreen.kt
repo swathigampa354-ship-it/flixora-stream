@@ -38,15 +38,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.offline.Download
 import io.flixora.app.data.AppState
-import io.flixora.app.data.DownloadMeta
-import io.flixora.app.data.NetMirrorSession
 import io.flixora.app.data.OfflineDownloads
 import io.flixora.app.data.Profile
 import io.flixora.app.data.Catalogue
-import io.flixora.app.prime.ui.components.BrandMark
-import io.flixora.app.prime.ui.components.PrimeBlue
 import io.flixora.app.ui.Nav
 import io.flixora.app.ui.components.*
 import io.flixora.app.ui.theme.FxColors
@@ -147,13 +142,6 @@ fun MyScreen(nav: Nav) {
                 PosterRow(myList) { nav.detail(it.id) }
             }
         }
-        item {
-            Spacer(Modifier.height(26.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PrimeLogo { nav.prime() }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
     }
 
     cwSheet?.let { title ->
@@ -202,13 +190,18 @@ fun MyScreen(nav: Nav) {
             containerColor = FxColors.Card,
             titleContentColor = Color.White,
             textContentColor = FxColors.TextSecondary,
-            title = { Text("Sign out of NetMirror?") },
-            text = { Text("Streaming needs a signed-in site session. You'll be asked to sign in again.") },
+            title = { Text("Clear your profile data?") },
+            text = { Text("This removes your lists, ratings and watch progress from this device. Flixora needs no account, so nothing is signed in or out.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
-                    NetMirrorSession.clear { nav.signIn() }
-                }) { Text("Sign Out", color = FxColors.Red) }
+                    // No account exists, so this clears local library data only.
+                    io.flixora.app.data.AppStore.clearAll()
+                    AppState.myList.clear()
+                    AppState.liked.clear()
+                    AppState.progress.clear()
+                    nav.home()
+                }) { Text("Clear Data", color = FxColors.Red) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmSignOut = false }) { Text("Cancel", color = Color.White) }
@@ -296,15 +289,15 @@ private fun ProfileSheet(
             }
             Spacer(Modifier.height(16.dp))
             SheetRow(AppIcons.Settings, "App Settings", onClick = onAppSettings)
-            SheetRow(AppIcons.Account, "Account") {
+            SheetRow(AppIcons.Account, "About Flixora") {
                 onDismiss()
-                if (NetMirrorSession.signedIn) nav.web(NetMirrorSession.SITE_HOME) else nav.signIn()
+                onAppSettings()
             }
             SheetRow(AppIcons.Help, "Help") {
                 onDismiss()
-                nav.web(NetMirrorSession.SITE_HOME)
+                Toast.makeText(context, "Flixora has no account: all data stays on this device.", Toast.LENGTH_LONG).show()
             }
-            SheetRow(AppIcons.Logout, "Sign Out", tint = FxColors.Red, onClick = onSignOut)
+            SheetRow(AppIcons.Logout, "Clear Local Data", tint = FxColors.Red, onClick = onSignOut)
         }
     }
 }
@@ -324,15 +317,11 @@ private fun SheetRow(icon: ImageVector, label: String, tint: Color = Color.White
     }
 }
 
-@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun DownloadsCard(nav: Nav) {
-    val profileId = AppState.profile.value?.id ?: Catalogue.profiles.firstOrNull()?.id.orEmpty()
-    val items = OfflineDownloads.downloads.values.filter { download ->
-        val owner = DownloadMeta.from(download.request.data.toString(Charsets.UTF_8))?.profileId
-        if (owner.isNullOrBlank()) profileId == Catalogue.profiles.firstOrNull()?.id else owner == profileId
-    }.sortedByDescending { it.startTimeMs }
-
+    // Nothing is ever downloaded in this release (explicit product decision), so
+    // the approved card only ever shows its empty state. The affordance and its
+    // copy are unchanged; opening it explains the situation.
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable { nav.downloads() }.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -346,50 +335,17 @@ private fun DownloadsCard(nav: Nav) {
         Box(
             Modifier.fillMaxWidth().background(Color(0xFF1F1F1F), RoundedCornerShape(12.dp)).padding(10.dp),
         ) {
-            if (items.isEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().height(96.dp).background(Color.Black, RoundedCornerShape(8.dp))
-                        .clickable { nav.downloads() }.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(42.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(AppIcons.Download, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-                    Spacer(Modifier.width(14.dp))
-                    Text("See what you can download", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(items.take(6), key = { it.request.id }) { download ->
-                        val meta = DownloadMeta.from(download.request.data.toString(Charsets.UTF_8))
-                        Column(Modifier.width(112.dp).clickable(enabled = download.state == Download.STATE_COMPLETED) {
-                            nav.offline(download.request.id)
-                        }) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))) {
-                                Poster(meta?.poster.orEmpty(), Modifier.fillMaxSize(), 8.dp)
-                                if (download.state == Download.STATE_COMPLETED) {
-                                    Box(
-                                        Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape)
-                                            .background(Color.Black.copy(alpha = 0.55f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Icon(AppIcons.Play, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(meta?.title ?: "Download", color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                when (download.state) {
-                                    Download.STATE_COMPLETED -> meta?.resolution?.takeIf { it.isNotBlank() } ?: "Downloaded"
-                                    Download.STATE_DOWNLOADING -> "Downloading ${download.percentDownloaded.toInt().coerceAtLeast(0)}%"
-                                    else -> "Queued"
-                                },
-                                color = FxColors.TextMuted,
-                                fontSize = 10.sp,
-                            )
-                        }
-                    }
-                }
+            Row(
+                Modifier.fillMaxWidth().height(96.dp).background(Color.Black, RoundedCornerShape(8.dp))
+                    .clickable { nav.downloads() }.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(AppIcons.Download, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
+                Spacer(Modifier.width(14.dp))
+                Text("See what you can download", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -486,16 +442,5 @@ fun MyListScreen(nav: Nav) {
                 items(titles, key = { it.id }) { t -> PosterCard(t, 200.dp) { nav.detail(t.id) } }
             }
         }
-    }
-}
-
-/** Amazon Prime wordmark with its smile, opening the Prime front end. */
-@Composable
-private fun PrimeLogo(onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(10.dp)).noRippleClick(onClick).padding(horizontal = 18.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BrandMark(color = PrimeBlue, size = 26.sp)
     }
 }

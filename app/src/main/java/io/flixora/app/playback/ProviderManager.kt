@@ -145,8 +145,8 @@ class EmbeddedPlayerEngine(
         pollJob = scope.launch {
             while (true) {
                 webView?.evaluateJavascript(stateProbeScript()) { raw ->
-                    val json = raw?.trim('"')?.replace("\\"", "\"")
-                    if (json != null && json.startsWith("{")) {
+                    val json = unquote(raw)
+                    if (json != null) {
                         runCatching {
                             val o = org.json.JSONObject(json)
                             snapshot = snapshot.copy(

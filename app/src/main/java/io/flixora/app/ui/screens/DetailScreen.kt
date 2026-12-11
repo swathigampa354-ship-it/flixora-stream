@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.flixora.app.data.AppState
-import io.flixora.app.data.DownloadMeta
 import io.flixora.app.data.OfflineDownloads
 import io.flixora.app.data.Episode
 import io.flixora.app.data.Catalogue
@@ -179,73 +178,31 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
     val progress = AppState.progress[t.id]?.coerceIn(0f, 1f)
     val displaySeason = if (season > 0) season else t.defaultSeason
     val resumeEpisode = if (t.type == TitleType.SERIES) {
-        AppState.resumePlayId(t.id) ?: episodes.firstOrNull()?.id
+        AppState.resumeUnit(t.id) ?: episodes.firstOrNull()?.id
     } else null
     val downloadEpisode = episodes.firstOrNull { it.id == resumeEpisode } ?: episodes.firstOrNull()
     val mainEpisodeId = downloadEpisode?.id ?: resumeEpisode
     val mainStatus = mainEpisodeId?.let { OfflineDownloads.statusForPlay(it, profileId) }
 
-    // Download without entering the player: a hidden WebView resolves the stream
-    // here on the details page, then the episode is queued with default tracks.
-    var pendingDownloadId by remember { mutableStateOf<String?>(null) }
-    var downloadBusy by remember { mutableStateOf(false) }
-    var downloadResolved by remember { mutableStateOf(false) }
 
     fun startDownload(episodeId: String? = null) {
-        if (downloadBusy) return
-        // Movies have no episode list: their play id is the title id, exactly what
-        // the player passes to the site player.
+        // Downloading is disabled in this release (explicit product decision).
+        // Every download affordance stays exactly as approved; tapping one
+        // explains the situation instead of pretending to queue anything.
         val ep = episodeId ?: downloadEpisode?.id ?: resumeEpisode
             ?: if (t.type == TitleType.MOVIE) t.id else null
         if (ep == null) {
             Toast.makeText(context, "No episode to download yet.", Toast.LENGTH_SHORT).show()
             return
         }
-        val owner = AppState.profile.value?.id ?: Catalogue.profiles.firstOrNull()?.id.orEmpty()
-        if (OfflineDownloads.hasForPlay(ep, owner)) {
-            Toast.makeText(context, "Already downloaded", Toast.LENGTH_SHORT).show()
-            return
-        }
-        downloadBusy = true
-        downloadResolved = false
-        pendingDownloadId = ep
+        Toast.makeText(context, OfflineDownloads.unavailableMessage, Toast.LENGTH_LONG).show()
     }
 
     var autoDownloadDone by remember { mutableStateOf(false) }
-    LaunchedEffect(autoDownload, t.id, episodes.size, downloadBusy) {
-        if (autoDownload && !autoDownloadDone && !downloadBusy && (t.type != TitleType.SERIES || episodes.isNotEmpty())) {
+    LaunchedEffect(autoDownload, t.id, episodes.size) {
+        if (autoDownload && !autoDownloadDone && (t.type != TitleType.SERIES || episodes.isNotEmpty())) {
             autoDownloadDone = true
             startDownload()
-        }
-    }
-
-    fun finishDownload(url: String, epId: String) {
-        val chosen = episodes.firstOrNull { it.id == epId }
-        val meta = DownloadMeta(
-            titleId = t.id,
-            playId = epId,
-            title = t.name,
-            episode = if (t.type == TitleType.SERIES && chosen != null) {
-                "S${displaySeason}:E${chosen.number} \"${chosen.title}\""
-            } else if (t.type == TitleType.SERIES && downloadEpisode != null) {
-                "S${displaySeason}:E${downloadEpisode.number} \"${downloadEpisode.title}\""
-            } else "",
-            poster = t.poster,
-            audio = "Default",
-            subtitle = "Off",
-            audioLanguage = "",
-            textLanguage = "",
-            resolution = "720p",
-            profileId = AppState.profile.value?.id ?: Catalogue.profiles.firstOrNull()?.id.orEmpty(),
-        )
-        OfflineDownloads.enqueue(url, meta, "", "", 720) { result ->
-            downloadBusy = false
-            pendingDownloadId = null
-            result.onSuccess {
-                Toast.makeText(context, "Download started", Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, "Download failed: ${it.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
-            }
         }
     }
 
@@ -290,11 +247,11 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
                     Row(
                         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(6.dp))
                             .background(Color(0xFF2A2A2A))
-                            .clickable(enabled = !downloadBusy) { startDownload() },
+                            .clickable { startDownload() },
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (mainStatus?.completed == true) {
+                        if (mainStatus?.isDone == true) {
                             DownloadedBadge(24.dp)
                         } else {
                             Icon(AppIcons.Download, null, tint = Color.White, modifier = Modifier.size(24.dp))
@@ -302,10 +259,9 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             when {
-                                mainStatus?.completed == true && t.type == TitleType.SERIES && downloadEpisode != null ->
+                                mainStatus?.isDone == true && t.type == TitleType.SERIES && downloadEpisode != null ->
                                     "Downloaded S${displaySeason}:E${downloadEpisode.number}"
-                                mainStatus?.completed == true -> "Downloaded"
-                                downloadBusy -> "Preparing download\u2026"
+                                mainStatus?.isDone == true -> "Downloaded"
                                 t.type != TitleType.SERIES -> "Download"
                                 downloadEpisode != null -> "Download S${displaySeason}:E${downloadEpisode.number}"
                                 else -> "Download"
@@ -370,10 +326,10 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
                             }
                         }
                         IconActionCustom(
-                            if (mainStatus?.completed == true) "Downloaded" else if (t.type == TitleType.SERIES) "Download Season $displaySeason" else "Download",
+                            if (mainStatus?.isDone == true) "Downloaded" else if (t.type == TitleType.SERIES) "Download Season $displaySeason" else "Download",
                             onClick = { startDownload() },
                         ) {
-                            if (mainStatus?.completed == true) {
+                            if (mainStatus?.isDone == true) {
                                 DownloadedBadge(24.dp)
                             } else {
                                 Icon(AppIcons.Download, "Download", tint = Color.White, modifier = Modifier.size(26.dp))
@@ -482,27 +438,17 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
                                     }
                                 }
                                 val rowStatus = OfflineDownloads.statusForPlay(e.id, profileId)
-                                when {
-                                    rowStatus?.completed == true -> DownloadedBadge(28.dp)
-                                    rowStatus != null && rowStatus.paused -> Box(
-                                        Modifier.size(40.dp).clickable { OfflineDownloads.resume(rowStatus.id) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        DownloadRing(rowStatus.percent, 28.dp)
-                                        Icon(AppIcons.Play, "Resume download", tint = Color.Black, modifier = Modifier.size(11.dp))
-                                    }
-                                    rowStatus != null && rowStatus.queued -> WaitingBadge(28.dp)
-                                    rowStatus != null -> Box(
-                                        Modifier.size(40.dp).clickable { OfflineDownloads.pause(rowStatus.id) },
-                                        contentAlignment = Alignment.Center,
-                                    ) { DownloadRing(rowStatus.percent, 28.dp) }
-                                    pendingDownloadId == e.id -> WaitingBadge(28.dp)
-                                    else -> Icon(
+                                // Downloads are disabled in this release: the icon stays
+                                // exactly as approved and explains itself when tapped.
+                                if (rowStatus.isDone) {
+                                    DownloadedBadge(28.dp)
+                                } else {
+                                    Icon(
                                         AppIcons.Download,
                                         "Download episode",
                                         tint = FxColors.TextSecondary,
                                         modifier = Modifier.size(40.dp)
-                                            .clickable(enabled = pendingDownloadId == null) { startDownload(e.id) }
+                                            .clickable { startDownload(e.id) }
                                             .padding(8.dp),
                                     )
                                 }
@@ -548,36 +494,6 @@ fun DetailScreen(id: String, nav: Nav, autoDownload: Boolean = false) {
         }
         Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(10.dp)) {
             CircleIcon(AppIcons.Cast, "Cast") {}
-        }
-    }
-
-    pendingDownloadId?.let { epId ->
-        Box(Modifier.size(1.dp)) {
-            HiddenPlayer(
-                playId = epId,
-                onState = {},
-                onLoginRequired = {
-                    downloadBusy = false
-                    pendingDownloadId = null
-                    Toast.makeText(context, "Sign in to download.", Toast.LENGTH_SHORT).show()
-                },
-                onTimeout = {
-                    if (!downloadResolved) {
-                        downloadBusy = false
-                        pendingDownloadId = null
-                        Toast.makeText(context, "Couldn't prepare the download. Try again.", Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onWebView = {},
-                background = true,
-                onStream = { url ->
-                    val isPlaylist = url.contains(".m3u8", true) || url.contains("master", true)
-                    if (!downloadResolved && isPlaylist) {
-                        downloadResolved = true
-                        finishDownload(url, epId)
-                    }
-                },
-            )
         }
     }
 
