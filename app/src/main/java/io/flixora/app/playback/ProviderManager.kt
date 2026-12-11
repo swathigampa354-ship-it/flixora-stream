@@ -40,10 +40,17 @@ class EmbeddedPlayerEngine(
     val canControlNatively: Boolean = false
 
     fun isAllowedUrl(url: String): Boolean {
-        val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
-        if (uri.scheme != "https") return false
-        val host = uri.host ?: return false
-        return allowedHosts.any { allowed -> host == allowed || host.endsWith(".$allowed") }
+        // Parsed with java.net.URI on purpose: no Android framework dependency,
+        // so the allowlist is covered by ordinary JVM unit tests (and the parse
+        // is strict about the scheme instead of silent about it).
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host.isEmpty()) return false
+        return allowedHosts.any { allowed ->
+            val a = allowed.lowercase()
+            host == a || host.endsWith(".$a")
+        }
     }
 
     /**
