@@ -3,7 +3,6 @@ package io.flixora.app.data
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import io.flixora.app.core.network.BackendClient
-import io.flixora.app.data.mapper.AniListMapper
 import io.flixora.app.data.mapper.SubtitleMapper
 import io.flixora.app.data.mapper.TmdbMapper
 import io.flixora.app.domain.model.MediaDetail
@@ -87,7 +86,6 @@ object Catalogue : CatalogueRepository {
                 val topRated = async { guarded { client.movieList("top_rated") } }
                 val nowPlaying = async { guarded { client.movieList("now_playing") } }
                 val onAir = async { guarded { client.tvList("on_the_air") } }
-                val anime = async { guarded { client.animeList("trending") } }
 
                 val tmdbMovie = trendingMovie.await()?.let { TmdbMapper.items(it, MediaKind.MOVIE) }.orEmpty()
                 val tmdbTv = trendingTv.await()?.let { TmdbMapper.items(it, MediaKind.TV) }.orEmpty()
@@ -96,13 +94,17 @@ object Catalogue : CatalogueRepository {
                 val top = topRated.await()?.let { TmdbMapper.items(it, MediaKind.MOVIE) }.orEmpty()
                 val now = nowPlaying.await()?.let { TmdbMapper.items(it, MediaKind.MOVIE) }.orEmpty()
                 val air = onAir.await()?.let { TmdbMapper.items(it, MediaKind.TV) }.orEmpty()
-                val animeItems = anime.await()?.let { AniListMapper.items(it) }.orEmpty()
 
                 val fresh = buildList {
                     if (tmdbMovie.isNotEmpty()) add(Row("Trending Now", tmdbMovie.map { it.toTitle() }))
                     if (tmdbTv.isNotEmpty()) add(Row("Trending Series", tmdbTv.map { it.toTitle() }, RowStyle.LARGE))
                     if (top.isNotEmpty()) add(Row("Top 10 in Movies Today", rank(top).map { it.toTitle() }, RowStyle.TOP10))
-                    if (animeItems.isNotEmpty()) add(Row("Anime Spotlight", animeItems.map { it.toTitle() }))
+                    // Anime rail: an anime-labelled TMDB query, so the catalogue never
+                    // depends on a second upstream being reachable.
+                    val animeSeed = guarded {
+                        client.discover("tv", GenreIds.ANIMATION, "popularity.desc", 1)
+                    }?.let { TmdbMapper.items(it, MediaKind.TV) }.orEmpty()
+                    if (animeSeed.isNotEmpty()) add(Row("Anime Spotlight", animeSeed.map { it.toTitle() }))
                     if (popMovie.isNotEmpty()) add(Row("Popular Movies", popMovie.map { it.toTitle() }))
                     if (popTv.isNotEmpty()) add(Row("Popular Series", popTv.map { it.toTitle() }))
                     if (now.isNotEmpty()) add(Row("Now Playing", now.map { it.toTitle() }))
@@ -152,10 +154,9 @@ object Catalogue : CatalogueRepository {
         }
         val tmdbPage = guarded { client.search(query, tmdbType, page) }
             ?.let { TmdbMapper.items(it, kind) }.orEmpty()
-        val anime = if (kind == null || kind == MediaKind.ANIME) {
-            guarded { client.animeSearch(query) }?.let { AniListMapper.items(it) }.orEmpty()
-        } else emptyList()
-        val merged = (tmdbPage + anime).distinctBy { it.id.key }
+        // Anime is searched through TMDB's multilingual text search; see
+        // docs/ANIME_SOURCE_DECISION.md for why AniList is not the source here.
+        val merged = tmdbPage.distinctBy { it.id.key }
         cacheAll(merged)
         return Page(merged, page, if (merged.isEmpty()) 1 else page + 1, merged.size)
     }
@@ -175,7 +176,6 @@ object Catalogue : CatalogueRepository {
     override suspend fun detail(key: String): MediaDetail? {
         val id = MediaId.fromKey(key) ?: return null
         val body = when {
-            id.anilist != null -> guarded { client.anime(id.anilist) }?.let { AniListMapper.detail(it) }
             id.tmdb != null && id.kind == MediaKind.TV -> guarded { client.tv(id.tmdb) }
                 ?.let { TmdbMapper.detail(it, MediaKind.TV) }
             id.tmdb != null -> guarded { client.movie(id.tmdb) }?.let { TmdbMapper.detail(it, MediaKind.MOVIE) }
@@ -378,6 +378,9 @@ object LocalProfiles {
 
 /** TMDB genre ids used by the discover/browse endpoint. */
 internal object GenreIds {
+    /** TMDB Animation genre — drives the Anime rail and Anime filter. */
+    const val ANIMATION = "16"
+
     private val byName = mapOf(
         "Action" to "28", "Adventure" to "12", "Animation" to "16", "Comedy" to "35",
         "Crime" to "80", "Documentary" to "99", "Drama" to "18", "Family" to "10751",

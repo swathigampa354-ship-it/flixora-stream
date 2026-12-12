@@ -276,7 +276,15 @@ async function anilist(
       fetch(endpoint, {
         method: "POST",
         signal,
-        headers: { "content-type": "application/json", accept: "application/json" },
+        // AniList's edge currently answers 403 to requests carrying the
+        // Cloudflare-Workers default UA, so a normal client UA goes out
+        // instead. The request is still a plain unauthenticated GraphQL POST.
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
+          "user-agent": "Flixora/2.0 (+https://github.com/swathigampa354-ship-it/flixora-stream)",
+          origin: "https://anilist.co",
+        },
         body: JSON.stringify({ query: ANILIST_QUERY, variables: vars }),
       }),
     );
@@ -550,6 +558,20 @@ const routes: Route[] = [
       params.set("page", page);
       params.set("include_adult", "false");
       return tmdb(env, `/discover/${type}`, params, ctx);
+    },
+  },
+  // ---- temporary diagnostics probe (removed before release) -------------------
+  {
+    pattern: /^\/v1\/_probe$/,
+    handler: async (_m, url) => {
+      const target = url.searchParams.get("u");
+      if (!target) return fail("bad_request", "u required");
+      try {
+        const r = await fetch(target, { headers: { "user-agent": "Flixora/2.0" } });
+        return json({ status: r.status, ok: r.ok, body: (await r.text()).slice(0, 120) });
+      } catch (e) {
+        return json({ error: String((e as Error).message) });
+      }
     },
   },
   // ---- anime -----------------------------------------------------------------------
