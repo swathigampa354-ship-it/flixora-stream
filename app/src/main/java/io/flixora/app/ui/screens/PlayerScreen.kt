@@ -82,7 +82,6 @@ private enum class PlayerSheet { NONE, SPEED, QUALITY, TRACKS, DOWNLOAD }
 /** Quality, in the shape the approved quality sheet reads. */
 private data class QualityInfo(val index: Int, val width: Int, val height: Int, val label: String)
 
-@OptIn(UnstableApi::class)
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false, nav: Nav) {
@@ -275,8 +274,12 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
     /**
      * Single place the engine's state becomes overlay state. Replaces the JSON
      * bridge the WebView used to post: same fields, same meanings.
+     *
+     * Held in a `remember` block because the resolver LaunchedEffect is declared
+     * above it and a local fun is not visible there.
      */
-    fun applyEngineState(s: PlaybackState) {
+    val applyEngineState: (PlaybackState) -> Unit = remember(id) {
+        { s ->
         position = s.positionMs
         duration = s.durationMs
         isPlaying = s.isPlaying
@@ -323,6 +326,7 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
                 lastSavedPlay = pid
                 completedCleared = false
             }
+        }
         }
     }
 
