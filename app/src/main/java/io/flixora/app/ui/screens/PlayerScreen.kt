@@ -243,6 +243,60 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
         }
     }
 
+    /**
+     * Single place the engine's state becomes overlay state. Replaces the JSON
+     * bridge the WebView used to post: same fields, same meanings.
+     */
+    fun applyEngineState(s: PlaybackState) {
+            position = s.positionMs
+            duration = s.durationMs
+            isPlaying = s.isPlaying
+            buffering = s.isBuffering
+            speed = s.speed
+
+            val newA = s.audioTracks.mapIndexed { i, t -> TrackInfo(i, t.label, t.language.orEmpty()) }
+            if (newA != audioTracks) { audioTracks = newA; curAudio = s.audioTracks.indexOfFirst { it.id == s.currentAudioId } }
+
+            val newT = s.textTracks.mapIndexed { i, t -> TrackInfo(i, t.label, t.language.orEmpty()) }
+            if (newT != textTracks) { textTracks = newT; curText = s.textTracks.indexOfFirst { it.id == s.currentTextId } }
+
+            val newQ = s.qualities.mapIndexed { i, q -> QualityInfo(i, 0, q.height, q.label) }
+            if (newQ != qualities) { qualities = newQ; curQuality = s.qualities.indexOfFirst { it.id == s.currentQualityId } }
+
+            s.error?.let { playerError = it }
+
+            if (!ready && duration > 0) {
+                ready = true
+                resolving = false
+                val pid = playId
+                val saved = AppState.resumeFraction(id, pid)
+                if (pid != null && resumedFor == null && saved != null && duration > 0) {
+                    engine?.seekTo((saved * duration).toLong())
+                    resumedFor = pid
+                }
+            }
+
+            // Persist a resume mark at most every 5 s (and on completion).
+            val pid = playId
+            if (pid != null && duration > 5_000L && position > 0L) {
+                val fraction = (position.toFloat() / duration).coerceIn(0f, 1f)
+                if (fraction >= 0.95f) {
+                    if (!completedCleared) {
+                        AppState.clearProgress(id)
+                        completedCleared = true
+                        lastSavedPlay = pid
+                    }
+                } else if (fraction > 0f &&
+                    (pid != lastSavedPlay || System.currentTimeMillis() - lastSaveAt >= 5_000L)
+                ) {
+                    AppState.setProgress(id, pid, fraction.coerceAtLeast(0.001f))
+                    lastSaveAt = System.currentTimeMillis()
+                    lastSavedPlay = pid
+                    completedCleared = false
+                }
+            }
+    }
+
     // Resolve a playable source for the current unit and build its engine.
     LaunchedEffect(playId, retryTick) {
         val unit = playId ?: return@LaunchedEffect
@@ -268,65 +322,6 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
         while (true) {
             delay(250)
             (prepared.engine as? io.flixora.app.playback.NativePlayerEngine)?.tick()
-        }
-    }
-
-    /**
-     * Single place the engine's state becomes overlay state. Replaces the JSON
-     * bridge the WebView used to post: same fields, same meanings.
-     *
-     * Held in a `remember` block because the resolver LaunchedEffect is declared
-     * above it and a local fun is not visible there.
-     */
-    val applyEngineState: (PlaybackState) -> Unit = remember(id) {
-        { s ->
-        position = s.positionMs
-        duration = s.durationMs
-        isPlaying = s.isPlaying
-        buffering = s.isBuffering
-        speed = s.speed
-
-        val newA = s.audioTracks.mapIndexed { i, t -> TrackInfo(i, t.label, t.language.orEmpty()) }
-        if (newA != audioTracks) { audioTracks = newA; curAudio = s.audioTracks.indexOfFirst { it.id == s.currentAudioId } }
-
-        val newT = s.textTracks.mapIndexed { i, t -> TrackInfo(i, t.label, t.language.orEmpty()) }
-        if (newT != textTracks) { textTracks = newT; curText = s.textTracks.indexOfFirst { it.id == s.currentTextId } }
-
-        val newQ = s.qualities.mapIndexed { i, q -> QualityInfo(i, 0, q.height, q.label) }
-        if (newQ != qualities) { qualities = newQ; curQuality = s.qualities.indexOfFirst { it.id == s.currentQualityId } }
-
-        s.error?.let { playerError = it }
-
-        if (!ready && duration > 0) {
-            ready = true
-            resolving = false
-            val pid = playId
-            val saved = AppState.resumeFraction(id, pid)
-            if (pid != null && resumedFor == null && saved != null && duration > 0) {
-                engine?.seekTo((saved * duration).toLong())
-                resumedFor = pid
-            }
-        }
-
-        // Persist a resume mark at most every 5 s (and on completion).
-        val pid = playId
-        if (pid != null && duration > 5_000L && position > 0L) {
-            val fraction = (position.toFloat() / duration).coerceIn(0f, 1f)
-            if (fraction >= 0.95f) {
-                if (!completedCleared) {
-                    AppState.clearProgress(id)
-                    completedCleared = true
-                    lastSavedPlay = pid
-                }
-            } else if (fraction > 0f &&
-                (pid != lastSavedPlay || System.currentTimeMillis() - lastSaveAt >= 5_000L)
-            ) {
-                AppState.setProgress(id, pid, fraction.coerceAtLeast(0.001f))
-                lastSaveAt = System.currentTimeMillis()
-                lastSavedPlay = pid
-                completedCleared = false
-            }
-        }
         }
     }
 
