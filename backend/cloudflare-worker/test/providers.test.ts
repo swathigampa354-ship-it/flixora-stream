@@ -67,7 +67,7 @@ describe("provider registry", () => {
   });
 
   it("public shape exposes allowlist + templates but nothing operator-only", () => {
-    const pub = toPublic(PROVIDERS[0]!) as Record<string, unknown>;
+    const pub = toPublic(PROVIDERS[0]!) as unknown as Record<string, unknown>;
     expect(pub.authorised).toBe(true);
     expect(Array.isArray(pub.hosts)).toBe(true);
     expect("requiresOperatorAuthorisation" in pub).toBe(false);
