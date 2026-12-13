@@ -90,8 +90,8 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Android lint
+        # Warnings are expected (and reported); errors fail the build.
         run: ./gradlew :app:lintDebug --stacktrace
-        continue-on-error: true
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace

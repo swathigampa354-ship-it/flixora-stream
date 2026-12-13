@@ -11,6 +11,8 @@
  * Explicitly NOT done here: user accounts, user data storage, video proxying.
  */
 
+import { enabledProviders, toPublic } from "./providers";
+
 export interface Env {
   TMDB_ACCESS_TOKEN: string;
   WYZIE_API_KEY?: string;
@@ -19,6 +21,12 @@ export interface Env {
   WYZIE_BASE?: string;
   ALLOWED_ORIGINS?: string;
   CACHE_TTL_SECONDS?: string;
+  /**
+   * Comma-separated provider ids the operator has authorised for this
+   * deployment, e.g. "vidsrc,vidfast,vidnest". Empty/unset => no providers,
+   * and the app shows "no authorised source". Never defaults to "all".
+   */
+  PROVIDER_ALLOWLIST?: string;
 }
 
 const DEFAULT_TMDB_BASE = "https://api.themoviedb.org/3";
@@ -484,14 +492,23 @@ const routes: Route[] = [
         tmdbConfigured: !!env.TMDB_ACCESS_TOKEN,
         wyzieConfigured: !!env.WYZIE_API_KEY,
         // Monetisation/content features stay off until explicitly enabled by the operator.
-        features: { downloads: false, embeddedProviders: false },
+        providersEnabled: enabledProviders(env.PROVIDER_ALLOWLIST).length,
+        features: {
+          downloads: false,
+          embeddedProviders: enabledProviders(env.PROVIDER_ALLOWLIST).length > 0,
+        },
       }),
   },
   {
     pattern: /^\/v1\/providers$/,
-    // Only authorised providers may appear here. Empty by default: the client
-    // then shows "no source available" instead of streaming unlicensed content.
-    handler: async () => json({ providers: [], policyVersion: 1 }),
+    // Only operator-allowlisted providers appear here. Empty by default: the
+    // client then shows "no source available" instead of streaming content the
+    // operator has not authorised. See src/providers.ts.
+    handler: async (_m, _url, env) =>
+      json({
+        providers: enabledProviders(env.PROVIDER_ALLOWLIST).map(toPublic),
+        policyVersion: 2,
+      }),
   },
   // ---- TMDB lists -----------------------------------------------------------------
   { pattern: /^\/v1\/movies\/([a-z_]+)$/, handler: tmdbListHandler("movie") },

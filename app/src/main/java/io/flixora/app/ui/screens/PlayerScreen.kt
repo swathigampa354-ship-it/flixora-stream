@@ -47,6 +47,7 @@ import io.flixora.app.data.OfflineDownloads
 import io.flixora.app.data.Title
 import io.flixora.app.data.TitleType
 import io.flixora.app.playback.EmbeddedPlayerEngine
+import io.flixora.app.playback.EmbeddedPlayerComposable
 import io.flixora.app.playback.PlaybackEngine
 import io.flixora.app.playback.PlaybackResolver
 import io.flixora.app.playback.PlaybackState
@@ -130,6 +131,12 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
     // decided by PlaybackResolver. Null until a source is resolved.
     var engine by remember { mutableStateOf<PlaybackEngine?>(null) }
     var streamUrl by remember { mutableStateOf<String?>(null) }
+
+    // Multi-source failover (Streambert-style): every authorised provider is a
+    // candidate; "Retry"/"Try another source" walks the list.
+    var candidates by remember { mutableStateOf<List<PlaybackResolver.Candidate>>(emptyList()) }
+    var candidateIndex by remember { mutableIntStateOf(0) }
+    var providerLabel by remember { mutableStateOf("") }
 
     fun flashSeek(label: String) {
         seekFlash = label
@@ -297,31 +304,49 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
             }
     }
 
-    // Resolve a playable source for the current unit and build its engine.
+    /** Loads one candidate: builds its engine, wires state and subtitles. */
+    fun loadCandidate(index: Int, subs: List<io.flixora.app.domain.model.SubtitleTrack>) {
+        val c = candidates.getOrNull(index) ?: return
+        engine?.release()
+        providerLabel = c.providerLabel
+        streamUrl = c.url
+        val e = if (c.mode == io.flixora.app.domain.model.PlaybackMode.EMBEDDED_WEB) {
+            EmbeddedPlayerEngine(allowedHosts = c.hosts, onState = { s -> applyEngineState(s) })
+        } else {
+            io.flixora.app.playback.NativePlayerEngine(context) { s -> applyEngineState(s) }
+        }
+        engine = e
+        e.attach { s -> applyEngineState(s) }
+        e.addExternalSubtitles(subs)
+        e.load(c.toTarget())
+    }
+
+    // Resolve candidates for the current unit, then load the first one.
     LaunchedEffect(playId, retryTick) {
         val unit = playId ?: return@LaunchedEffect
         if (ready) return@LaunchedEffect
         resolving = true
         resolveError = null
         playerError = null
-        val prepared = runCatching { PlaybackResolver.resolve(context, id, unit) }.getOrNull()
-        if (prepared == null) {
+        val resolution = PlaybackResolver.resolve(context, id, unit)
+        candidates = resolution.candidates
+        if (resolution.isEmpty) {
             resolving = false
-            resolveError = "No authorised source is configured for this title yet."
+            resolveError = if (resolution.rejected.isEmpty()) {
+                "No authorised source is configured for this title yet."
+            } else {
+                "No authorised source can play this title. Tried: " +
+                    resolution.rejected.joinToString(", ") { it.replace('_', ' ') }
+            }
             return@LaunchedEffect
         }
-        engine?.release()
-        engine = prepared.engine
-        streamUrl = prepared.target.url
-        prepared.engine.attach { s -> applyEngineState(s) }
-        prepared.engine.addExternalSubtitles(prepared.subtitles)
-        prepared.engine.load(prepared.target)
+        loadCandidate(candidateIndex.coerceIn(0, resolution.candidates.lastIndex), resolution.subtitles)
 
         // Position/duration refresh for the overlay, exactly like the original
         // 5 s tick — the overlay owns its state, not the engine.
         while (true) {
             delay(250)
-            (prepared.engine as? io.flixora.app.playback.NativePlayerEngine)?.tick()
+            (engine as? io.flixora.app.playback.NativePlayerEngine)?.tick()
         }
     }
 
@@ -367,7 +392,14 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
         val active = engine
         if (active != null && resolveError == null) {
             key(playId) {
-                PlayerSurface(
+                if (active is EmbeddedPlayerEngine) {
+                    // Provider-owned player: the WebView is the surface and the
+                    // provider's own controls stay usable.
+                    EmbeddedPlayerComposable(
+                        engine = active,
+                        modifier = Modifier.fillMaxSize().alpha(if (ready) 1f else 0f),
+                    )
+                } else PlayerSurface(
                     engine = active,
                     modifier = Modifier.fillMaxSize().alpha(if (ready) 1f else 0f),
                     onTap = { controlsVisible = !controlsVisible },
@@ -429,6 +461,21 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
                                 retryTick++
                             }.padding(horizontal = 22.dp, vertical = 10.dp),
                         )
+                        if (candidateIndex < candidates.lastIndex) {
+                            Text("Try another source", color = Color.White, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.16f)).clickable {
+                                    playerError = null
+                                    resolveError = null
+                                    ready = false
+                                    resolving = true
+                                    buffering = true
+                                    resumedFor = null
+                                    position = 0L
+                                    duration = 0L
+                                    candidateIndex++
+                                    retryTick++
+                                }.padding(horizontal = 18.dp, vertical = 10.dp))
+                        }
                         Text("Back", color = Color.White, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.16f)).clickable { nav.back() }.padding(horizontal = 18.dp, vertical = 10.dp))
                     }
@@ -465,7 +512,13 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
                 }.padding(horizontal = 18.dp, vertical = 10.dp))
         }
 
-        AnimatedVisibility(controlsVisible && !locked, enter = fadeIn(), exit = fadeOut()) {
+        // When the provider's own player owns the controls (nested frames, no
+        // drivable <video>), the approved overlay is hidden rather than shown as
+        // a fake control surface. The provider page keeps its own chrome.
+        val providerOwnsControls = candidates.getOrNull(candidateIndex)?.providerOwnsControls == true
+            && candidates.getOrNull(candidateIndex)?.mode == io.flixora.app.domain.model.PlaybackMode.EMBEDDED_WEB
+
+        AnimatedVisibility(controlsVisible && !locked && !providerOwnsControls, enter = fadeIn(), exit = fadeOut()) {
             Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
@@ -513,6 +566,20 @@ fun PlayerScreen(id: String, episodeId: String?, startDownload: Boolean = false,
                         BottomAction(AppIcons.Download, "Download") { openDownloadSheet() }
                         BottomAction(AppIcons.HighQuality, "Quality ($qualityLabel)") { sheet = PlayerSheet.QUALITY }
                         BottomAction(AppIcons.Subtitles, "Audio & Subtitles") { sheet = PlayerSheet.TRACKS }
+                        if (candidates.size > 1) {
+                            BottomAction(AppIcons.Refresh, "Source (${providerLabel})") {
+                                playerError = null
+                                resolveError = null
+                                ready = false
+                                resolving = true
+                                buffering = true
+                                resumedFor = null
+                                position = 0L
+                                duration = 0L
+                                candidateIndex = (candidateIndex + 1) % candidates.size
+                                retryTick++
+                            }
+                        }
                         if (t?.type == TitleType.SERIES && episodeIndex >= 0 && episodeIndex < episodes.lastIndex) {
                             BottomAction(AppIcons.SkipNext, "Next Ep.") {
                                 episodes.getOrNull(episodeIndex + 1)?.let { ep ->
