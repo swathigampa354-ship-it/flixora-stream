@@ -52,6 +52,7 @@ object PlaybackResolver {
     ) {
         val isEmpty: Boolean get() = candidates.isEmpty()
 
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         fun engineFor(context: Context, index: Int, onState: (PlaybackState) -> Unit): PlaybackEngine? {
             val c = candidates.getOrNull(index) ?: return null
             return when (c.mode) {
@@ -88,6 +89,7 @@ object PlaybackResolver {
      * Resolves candidates for one unit. Never throws: any failure degrades to
      * "no candidates", and the caller decides what to show.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     suspend fun resolve(context: Context, mediaKey: String, unitId: String): Resolution {
         val id = runCatching { MediaId.fromKey(mediaKey) }.getOrNull()
         val subtitles = subtitlesFor(id, unitId)
