@@ -75,10 +75,12 @@ object PlaybackResolver {
             hosts = emptySet(),
             providerOwnsControls = false,
         ),
+        // NOTE: the old commondatastorage.googleapis.com Big Buck Bunny URL now
+        // answers 403; this mirror verified 200 at build time.
         Candidate(
             providerId = "demo:big-buck-bunny",
             providerLabel = "Demo (public domain)",
-            url = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+            url = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4",
             mode = PlaybackMode.NATIVE_MP4,
             hosts = emptySet(),
             providerOwnsControls = false,
